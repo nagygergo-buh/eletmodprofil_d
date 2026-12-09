@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,7 +12,7 @@ namespace eletmodprofil
         {
             Console.WriteLine("=== Életmód és Étrend Kalkulátor - Adatbekérés ===\n");
 
-            char nem = BekerKarakter("Nem (F - Férfi, N - Nő): ", new[] { 'F', 'N'});
+            char nem = BekerKarakter("Nem (F - Férfi, N - Nő): ", new[] { 'F', 'N' });
 
             int eletkor = BekerEgesz("Életkor (14 - 100 év): ", 14, 100);
 
@@ -61,7 +61,25 @@ namespace eletmodprofil
             bool dohanyzik = (dohanyzikChar == 'I');
 
             double magassagMeterben = magassag / 100.0;
-            double bmi =Math.Round(jelenlegiSuly / (magassagMeterben * magassagMeterben),2);
+            double bmi = Math.Round(jelenlegiSuly / (magassagMeterben * magassagMeterben), 2);
+
+            string bmiKategoria;
+            if (bmi < 18.5)
+            {
+                bmiKategoria = "Sovány";
+            }
+            else if (bmi < 25.0)
+            {
+                bmiKategoria = "Normál";
+            }
+            else if (bmi < 30.0)
+            {
+                bmiKategoria = "Túlsúlyos";
+            }
+            else
+            {
+                bmiKategoria = "Elhízott";
+            }
 
             double bmr;
             if (nem == 'F')
@@ -73,23 +91,115 @@ namespace eletmodprofil
                 bmr = (10 * jelenlegiSuly) + (6.25 * magassag) - (5 * eletkor) - 161;
             }
             bmr = Math.Round(bmr, 2);
-            
+
+            double tdee = Math.Round(bmr * aktivitasSzorzo, 2);
+            double celKaloria = tdee;
+            bool minimumKorlatAktivalva = false;
+
+            if (foCel == 1)
+            {
+                celKaloria = tdee - 500;
+                double minimumKaloria = (nem == 'F') ? 1500.0 : 1200.0;
+
+                if (celKaloria < minimumKaloria)
+                {
+                    celKaloria = minimumKaloria;
+                    minimumKorlatAktivalva = true;
+                }
+            }
+            else if (foCel == 3)
+            {
+                celKaloria = tdee + 350;
+            }
+            celKaloria = Math.Round(celKaloria, 2);
+
+            double feherjeArany, szenhidratArany, zsirArany;
+            if (etrend == 1)
+            {
+                feherjeArany = 0.20;
+                szenhidratArany = 0.50;
+                zsirArany = 0.30;
+            }
+            else if (etrend == 2)
+            {
+                feherjeArany = 0.30;
+                szenhidratArany = 0.20;
+                zsirArany = 0.50;
+            }
+            else
+            {
+                feherjeArany = 0.35;
+                szenhidratArany = 0.45;
+                zsirArany = 0.20;
+            }
+
+            double feherjeGramm = Math.Round((celKaloria * feherjeArany) / 4.0, 1);
+            double szenhidratGramm = Math.Round((celKaloria * szenhidratArany) / 4.0, 1);
+            double zsirGramm = Math.Round((celKaloria * zsirArany) / 9.0, 1);
+
+            double folyadekIgeny = jelenlegiSuly * 0.035;
+            if (aktivitasValasztas == 4 || aktivitasValasztas == 5)
+            {
+                folyadekIgeny += 0.5;
+            }
+            folyadekIgeny += kave * 0.2;
+            folyadekIgeny = Math.Round(folyadekIgeny, 2);
+            double? becsultHetek = null;
+
+            if (foCel != 2 && celSuly.HasValue)
+            {
+                double sulyKulonbseg = Math.Abs(jelenlegiSuly - celSuly.Value);
+                double osszesKaloriaElteres = sulyKulonbseg * 7700.0;
+                double napiTenylegesElteres = Math.Abs(tdee - celKaloria);
+
+                if (napiTenylegesElteres > 0)
+                {
+                    double szuksegesNapok = osszesKaloriaElteres / napiTenylegesElteres;
+                    becsultHetek = Math.Round(szuksegesNapok / 7.0, 1);
+                }
+            }
 
 
-            Console.WriteLine("\n--- RÖGZÍTETT ADATOK ---");
+            Console.WriteLine("\n--- RÖGZÍTETT ADATOK ÉS EREDMÉNYEK ---");
             Console.WriteLine($"Nem: {(nem == 'F' ? "Férfi" : "Nő")}");
             Console.WriteLine($"Életkor: {eletkor} év | Magasság: {magassag} cm | Jelenlegi súly: {jelenlegiSuly} kg");
-            Console.WriteLine($"Aktivitási szorzó: {aktivitasSzorzo}");
+            Console.WriteLine($"Aktivitási szorzo: {aktivitasSzorzo}");
             Console.WriteLine($"Cél: {(foCel == 1 ? "Fogyás" : foCel == 2 ? "Súlytartás" : "Izomtömeg-növelés")}");
             if (celSuly.HasValue) Console.WriteLine($"Céltestsúly: {celSuly.Value} kg");
             Console.WriteLine($"Étrend típusa: {etrend}. opció");
             Console.WriteLine($"Kávé: {kave} csésze/nap | Alvás: {alvas} óra/nap | Dohányzik: {(dohanyzik ? "Igen" : "Nem")}");
-            Console.WriteLine($"a bmi adat: {bmi}");
-            Console.WriteLine($"a bmr adat: {bmr}");
+            Console.WriteLine($"Testtömegindex (BMI): {bmi} ({bmiKategoria})");
+            Console.WriteLine($"Alapanyagcsere (BMR): {bmr} kcal/nap");
+            Console.WriteLine($"Napi teljes energiaigény (TDEE): {tdee} kcal/nap");
+            Console.WriteLine($"Ajánlott napi célkalória: {celKaloria} kcal/nap");
+
+            if (minimumKorlatAktivalva)
+            {
+                Console.WriteLine($"FIGYELEM: A számított kalóriaérték az egészségügyi minimum alá esett volna, ezért a program automatikusan {celKaloria} kcal/nap értékre állította be!");
+            }
+            if (foCel != 2 && celSuly.HasValue)
+            {
+                if (becsultHetek.HasValue)
+                {
+                    Console.WriteLine($"A céltestsúly eléréséhez szükséges becsült idő: {becsultHetek.Value} hét");
+                }
+                else
+                {
+                    Console.WriteLine("A biztonsági kalóriakorlát miatt nincs kalóriadeficit, így az időtartam nem számítható ki.");
+                }
+            }
+
+
+            Console.WriteLine($"Ajánlott napi folyadékbevitel: {folyadekIgeny} liter/nap");
+
+            Console.WriteLine("\n--- NAPI MAKROTÁPANYAG-SZÜKSÉGLET ---");
+            Console.WriteLine($"Fehérje ({feherjeArany * 100}%): {feherjeGramm} g");
+            Console.WriteLine($"Szénhidrát ({szenhidratArany * 100}%): {szenhidratGramm} g");
+            Console.WriteLine($"Zsír ({zsirArany * 100}%): {zsirGramm} g");
+
             Console.ReadKey();
         }
 
-        //$\text{BMI} = \frac{\text{súly (kg)}}{(\text{magasság (m)})^2}$
         static char BekerKarakter(string uzenet, char[] ervenyesKarakterek)
         {
             while (true)
@@ -123,14 +233,12 @@ namespace eletmodprofil
             {
                 Console.Write(uzenet);
                 string bemenet = Console.ReadLine()?.Replace(',', '.');
-                if (double.TryParse(bemenet,  out double ertek) && ertek >= min && ertek <= max)
+                if (double.TryParse(bemenet, out double ertek) && ertek >= min && ertek <= max)
                 {
                     return ertek;
                 }
                 Console.WriteLine($"Hibás bevitel! Adj meg egy számot {min} és {max} között.");
             }
         }
-
-        }
     }
-
+}
